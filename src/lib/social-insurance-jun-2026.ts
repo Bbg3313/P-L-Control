@@ -5,8 +5,9 @@
  * - 국민연금 상·하한: 2025.7.1~2026.6.30 (40만~637만)
  * - 국민연금 기준소득월액: 보수월액 천원 미만 절사 후 상·하한 적용
  * - 국민연금 요율 9.5% (사업주 4.75%)
- * - 건강보험 7.19% (사업주 3.595%), 항목별 원 단위 절사
- * - 장기요양: 건강보험료 합계 × 13.14% 후 원 단위 절사, 근로자·사업주 반분
+ * - 건강보험 7.19% (사업주 3.595%), 총액 원 단위 절사 후 반분 → 십원 미만 절사
+ * - 장기요양: 건강보험료 합계 × 13.14% 후 원 단위 절사·반분 → 십원 미만 절사
+ *   (국민건강보험공단 사업장 건강 고지산출과 동일)
  * - 고용보험 실업급여 0.9% + 고용안정·직능개발 0.25% (150인 미만)
  * - 산재보험: 업종 요율 + 출퇴근 0.6‰ + 임금채권 0.6‰ (천분율)
  */
@@ -27,15 +28,13 @@ const EMPLOYMENT_STABILITY_EMPLOYER = 0.0025;
 /** 급여대장 공제내역 — 근로자 부담 요율 (호버 안내) */
 export const EMPLOYEE_DEDUCTION_RATE_TOOLTIPS = {
   pension: `국민연금 ${(PENSION_PARTY_RATE * 100).toFixed(2)}% (기준소득월액·천원절사)`,
-  health: `건강보험 ${((HEALTH_TOTAL_RATE / 2) * 100).toFixed(3)}%`,
-  longTermCare: `장기요양 건강보험료×${(LONG_TERM_CARE_ON_HEALTH * 100).toFixed(2)}%÷2`,
+  health: `건강보험 ${((HEALTH_TOTAL_RATE / 2) * 100).toFixed(3)}% · 십원 미만 절사`,
+  longTermCare: `장기요양 건강보험료×${(LONG_TERM_CARE_ON_HEALTH * 100).toFixed(2)}%÷2 · 십원 미만 절사`,
   employment: `고용보험 실업급여 ${(EMPLOYMENT_UNEMPLOYMENT_RATE * 100).toFixed(1)}%`,
 } as const;
 
 export const GOLDFENDER_DEDUCTION_RATE_TOOLTIPS = {
   ...EMPLOYEE_DEDUCTION_RATE_TOOLTIPS,
-  health: `${EMPLOYEE_DEDUCTION_RATE_TOOLTIPS.health} · 십원 미만 절사`,
-  longTermCare: `${EMPLOYEE_DEDUCTION_RATE_TOOLTIPS.longTermCare} · 십원 미만 절사`,
 } as const;
 
 /** 사무·서비스업 근사 업종 요율(‰) + 출퇴근 0.6 + 임금채권 0.6 */
@@ -45,6 +44,18 @@ const INDUSTRIAL_ACCIDENT_TOTAL_PERMILLE = 2.0;
 export function truncateWon(amount: number): number {
   return Math.floor(amount);
 }
+
+/**
+ * 건강·장기요양 십원 미만 절사 (공단 고지 단위)
+ * 1원 자리까지 버리고 10원 단위로 맞춤
+ */
+export function truncateHealthLtcTenWon(amount: number): number {
+  if (amount <= 0) return 0;
+  return Math.floor(Math.floor(amount) / 10) * 10;
+}
+
+/** @deprecated truncateHealthLtcTenWon 사용 */
+export const truncateGoldfenderHealthLtc = truncateHealthLtcTenWon;
 
 /** 국민연금 기준소득월액 — 보수월액 천원 미만 절사 후 상·하한 */
 export function getPensionIncomeBase(insuranceBase: number): number {
@@ -60,7 +71,10 @@ export function calcPensionPartyShare(pensionIncomeBase: number): number {
   return truncateWon(pensionIncomeBase * PENSION_PARTY_RATE);
 }
 
-/** 건강·장기요양 보험료 (총액 산출 후 반분, 각 단계 원 단위 절사) */
+/**
+ * 건강·장기요양 — 공단 고지와 동일하게 당사자 부담분을 십원 미만 절사.
+ * 예) 보수월액 3,133,333 → 건강 112,640 / 요양 14,800
+ */
 export function calcHealthAndLongTermCarePartyShares(insuranceBase: number): {
   healthParty: number;
   longTermCareParty: number;
@@ -75,23 +89,16 @@ export function calcHealthAndLongTermCarePartyShares(insuranceBase: number): {
   );
 
   return {
-    healthParty: truncateWon(healthPremiumTotal / 2),
-    longTermCareParty: truncateWon(longTermCarePremiumTotal / 2),
+    healthParty: truncateHealthLtcTenWon(truncateWon(healthPremiumTotal / 2)),
+    longTermCareParty: truncateHealthLtcTenWon(
+      truncateWon(longTermCarePremiumTotal / 2)
+    ),
   };
 }
 
 export function calcEmploymentUnemploymentShare(insuranceBase: number): number {
   if (insuranceBase <= 0) return 0;
   return truncateWon(insuranceBase * EMPLOYMENT_UNEMPLOYMENT_RATE);
-}
-
-/**
- * 골드펜더 건강·장기요양 — 십원 미만 절사
- * (1원 자리까지 버리고 10원 단위로 맞춤)
- */
-export function truncateGoldfenderHealthLtc(amount: number): number {
-  if (amount <= 0) return 0;
-  return Math.floor(Math.floor(amount) / 10) * 10;
 }
 
 export interface EmployerInsuranceBreakdown {
