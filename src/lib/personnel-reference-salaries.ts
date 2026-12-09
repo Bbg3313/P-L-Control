@@ -4,7 +4,7 @@ export type PersonnelReferenceSalary =
   | { mode: "salary"; annual: number }
   | { mode: "direct"; monthly: number };
 
-/** 고정 인건비 — 국내 연봉·현지팀 월 원화 */
+/** 고정 인건비 — 국내 연봉·현지팀 월 원화 (기본/변경 전) */
 export const PERSONNEL_REFERENCE_SALARIES: Record<
   string,
   PersonnelReferenceSalary
@@ -12,6 +12,7 @@ export const PERSONNEL_REFERENCE_SALARIES: Record<
   성수린: { mode: "salary", annual: 57_000_000 },
   박양근: { mode: "salary", annual: 51_600_000 },
   안효재: { mode: "salary", annual: 34_000_000 },
+  /** 2026-10까지. 11월~ 인상은 PERSONNEL_SALARY_CHANGES */
   니키: { mode: "salary", annual: 35_000_000 },
   아리: { mode: "salary", annual: 30_000_000 },
   김소연: { mode: "salary", annual: 40_000_000 },
@@ -25,9 +26,37 @@ export const PERSONNEL_REFERENCE_SALARIES: Record<
   베트남현지팀: { mode: "direct", monthly: 1_000_000 },
 };
 
+/**
+ * 연봉 변경 (fromMonth 포함 이후 적용).
+ * 니키: 40,250,000원 = 연봉 패키지(월 식대 비과세 20만 포함)
+ */
+export const PERSONNEL_SALARY_CHANGES: Record<
+  string,
+  { fromMonth: string; annual: number }[]
+> = {
+  니키: [{ fromMonth: "2026-11", annual: 40_250_000 }],
+};
+
+export function resolveReferenceAnnualSalary(
+  name: string,
+  baseAnnual: number,
+  yearMonth?: string
+): number {
+  const changes = PERSONNEL_SALARY_CHANGES[name];
+  if (!changes?.length) return baseAnnual;
+  let annual = baseAnnual;
+  for (const change of changes) {
+    if (!yearMonth || yearMonth >= change.fromMonth) {
+      annual = change.annual;
+    }
+  }
+  return annual;
+}
+
 export function applyPersonnelReferenceSalary(
   name: string,
-  entry: PersonnelEntry
+  entry: PersonnelEntry,
+  yearMonth?: string
 ): PersonnelEntry {
   const ref = PERSONNEL_REFERENCE_SALARIES[name];
   if (!ref) return entry;
@@ -36,7 +65,11 @@ export function applyPersonnelReferenceSalary(
     return {
       ...entry,
       inputMode: "salary",
-      salaryAmount: ref.annual,
+      salaryAmount: resolveReferenceAnnualSalary(
+        name,
+        ref.annual,
+        yearMonth
+      ),
       salaryBasis: "annual",
       directMonthlyAmount: 0,
     };

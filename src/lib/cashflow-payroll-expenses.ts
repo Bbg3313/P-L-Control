@@ -74,7 +74,7 @@ function sumNetPay(
   excludeUnpaid: boolean
 ): number {
   const personnel = createDefaultPersonnel().map((e) =>
-    applyPersonnelReferenceSalary(e.name, e)
+    applyPersonnelReferenceSalary(e.name, e, yearMonth)
   );
   const ledger = buildPayrollLedger(
     yearMonth,
@@ -102,7 +102,7 @@ export function calcCeoNetPayTotal(
   performancePayOverrides: Record<string, number> = {}
 ): number {
   const personnel = createDefaultPersonnel().map((e) =>
-    applyPersonnelReferenceSalary(e.name, e)
+    applyPersonnelReferenceSalary(e.name, e, yearMonth)
   );
   const ledger = buildPayrollLedger(
     yearMonth,

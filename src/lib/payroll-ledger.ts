@@ -176,8 +176,11 @@ export interface PayrollLedgerResult {
   summary: PayrollLedgerSummary;
 }
 
-export function resolvePersonnelForPayroll(entry: PersonnelEntry): PersonnelEntry {
-  return applyPersonnelReferenceSalary(entry.name, entry);
+export function resolvePersonnelForPayroll(
+  entry: PersonnelEntry,
+  yearMonth?: string
+): PersonnelEntry {
+  return applyPersonnelReferenceSalary(entry.name, entry, yearMonth);
 }
 
 function withoutEmployeeEmploymentInsurance(
@@ -350,7 +353,7 @@ function buildDomesticRow(
   companyId: PayrollCompanyId = "bluebridge",
   yearMonth?: string
 ): PayrollLedgerRow {
-  const resolved = resolvePersonnelForPayroll(entry);
+  const resolved = resolvePersonnelForPayroll(entry, yearMonth);
   const fullMonthlyGross =
     resolved.inputMode === "salary" && resolved.salaryAmount > 0
       ? monthlyGrossFromSalary(resolved.salaryAmount, resolved.salaryBasis)
